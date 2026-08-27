@@ -1,0 +1,26 @@
+{
+  "name": "instagram-ai-brand",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI-powered Instagram content automation platform",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev:api": "npm run start:dev --workspace=api",
+    "dev:web": "npm run dev --workspace=web",
+    "build:api": "npm run build --workspace=api",
+    "build:web": "npm run build --workspace=web",
+    "test:api": "npm run test --workspace=api",
+    "prisma:generate": "npm run prisma:generate --workspace=api",
+    "prisma:migrate": "npm run prisma:migrate --workspace=api",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "docker:db": "docker compose -f docker-compose.dev.yml up -d"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

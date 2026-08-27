@@ -1,0 +1,407 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ContentType {
+  SINGLE_IMAGE
+  CAROUSEL
+  REEL
+  STORY
+}
+
+enum ContentStatus {
+  DRAFT
+  GENERATING
+  GENERATED
+  EDITED
+  REVIEW
+  APPROVED
+  REJECTED
+  SCHEDULED
+  PUBLISHED
+  FAILED
+}
+
+enum SlideClaimLevel {
+  FACT
+  INFERENCE
+  MIXED
+  NONE
+}
+
+enum NewsStatus {
+  COLLECTED
+  DEDUPED
+  ANALYZED
+  REJECTED
+  ARCHIVED
+}
+
+enum ImageSourceType {
+  ARTICLE
+  AI
+  UPLOAD
+}
+
+enum CopyrightStatus {
+  UNKNOWN
+  CLEARED
+  RESTRICTED
+  FORBIDDEN
+}
+
+enum InstagramAccountStatus {
+  ACTIVE
+  DISCONNECTED
+  EXPIRED
+  ERROR
+}
+
+enum PublicationStatus {
+  PENDING
+  PUBLISHING
+  PUBLISHED
+  FAILED
+}
+
+enum AnalysisStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+model User {
+  id           String                 @id @default(cuid())
+  email        String                 @unique
+  name         String?
+  passwordHash String?
+  role         String                 @default("ADMIN")
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+  statusLogs   ContentStatusHistory[]
+}
+
+model NewsSource {
+  id        String   @id @default(cuid())
+  name      String
+  type      String   @default("MANUAL")
+  baseUrl   String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  news      News[]
+}
+
+model News {
+  id          String         @id @default(cuid())
+  title       String
+  description String?
+  content     String?
+  sourceUrl   String?        @unique
+  author      String?
+  publishedAt DateTime?
+  category    String?
+  language    String         @default("ko")
+  imageUrl    String?
+  status      NewsStatus     @default(COLLECTED)
+  collectedAt DateTime       @default(now())
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  sourceId    String
+  topicId     String?
+  newsSource  NewsSource     @relation(fields: [sourceId], references: [id])
+  topic       NewsTopic?     @relation(fields: [topicId], references: [id])
+  analyses    NewsAnalysis[]
+  contents    Content[]
+
+  @@index([status])
+  @@index([topicId])
+  @@index([sourceId])
+  @@index([collectedAt])
+}
+
+model NewsTopic {
+  id           String   @id @default(cuid())
+  title        String
+  summary      String?
+  canonicalKey String?
+  status       String   @default("OPEN")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  news         News[]
+  contents     Content[]
+}
+
+model NewsAnalysis {
+  id                 String         @id @default(cuid())
+  newsId             String
+  version            Int
+  isLatest           Boolean        @default(false)
+  status             AnalysisStatus @default(PENDING)
+  summary            String?
+  event              String?
+  whyItMatters       String?
+  background         String?
+  keyFacts           Json?
+  facts              Json?
+  inferences         Json?
+  uncertainties      Json?
+  affectedEntities   Json?
+  impact             Json?
+  keywords           String[]       @default([])
+  importanceScore    Float?
+  scoreBreakdown     Json?
+  sourceReliability  Float?
+  provider           String?
+  model              String?
+  promptKey          String?
+  promptVersion      Int?
+  contentFingerprint String?
+  analyzedAt         DateTime?
+  errorMessage       String?
+  usageLogId         String?
+  rawResponse        Json?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  news               News           @relation(fields: [newsId], references: [id], onDelete: Cascade)
+  contents           Content[]
+
+  @@unique([newsId, version])
+  @@index([newsId, isLatest])
+  @@index([newsId, status])
+  @@index([contentFingerprint])
+}
+
+model BrandGuide {
+  id                     String    @id @default(cuid())
+  brandName              String
+  brandDescription       String?
+  targetAudience         String?
+  primaryColor           String?
+  secondaryColor         String?
+  accentColor            String?
+  fontFamily             String?
+  headlineStyle          Json?
+  bodyStyle              Json?
+  imageStyle             Json?
+  iconStyle              Json?
+  carouselStyle          Json?
+  thumbnailStyle         Json?
+  captionStyle           Json?
+  hashtagStyle           Json?
+  toneOfVoice            String?
+  prohibitedExpressions  String[]  @default([])
+  preferredExpressions   String[]  @default([])
+  emojiPolicy            Json?
+  hashtagPolicy          Json?
+  ctaStyle               String?
+  contentRules           String?
+  isDefault              Boolean   @default(false)
+  isActive               Boolean   @default(true)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+  contents               Content[]
+}
+
+model Content {
+  id                    String                 @id @default(cuid())
+  type                  ContentType            @default(SINGLE_IMAGE)
+  status                ContentStatus          @default(DRAFT)
+  version               Int                    @default(1)
+  isLatest              Boolean                @default(false)
+  title                 String?
+  hook                  String?
+  angle                 String?
+  cta                   String?
+  caption               String?
+  hashtags              String[]               @default([])
+  sourceName            String?
+  sourceUrl             String?
+  attributionRequired   Boolean                @default(true)
+  attributionText       String?
+  planJson              Json?
+  generationFingerprint String?
+  provider              String?
+  model                 String?
+  promptKeyPlan         String?
+  promptVersionPlan     Int?
+  promptKeyWrite        String?
+  promptVersionWrite    Int?
+  totalEstimatedCost    Float?
+  usageLogIds           Json?
+  editedByHuman         Boolean                @default(false)
+  qualityReport         Json?
+  errorMessage          String?
+  newsId                String?
+  newsAnalysisId        String?
+  topicId               String?
+  brandGuideId          String?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  news                  News?                  @relation(fields: [newsId], references: [id])
+  newsAnalysis          NewsAnalysis?          @relation(fields: [newsAnalysisId], references: [id])
+  topic                 NewsTopic?             @relation(fields: [topicId], references: [id])
+  brandGuide            BrandGuide?            @relation(fields: [brandGuideId], references: [id])
+  slides                ContentSlide[]
+  images                ContentImage[]
+  statusHistory         ContentStatusHistory[]
+  publication           Publication?
+
+  @@unique([newsId, version])
+  @@index([status])
+  @@index([newsId, isLatest])
+  @@index([generationFingerprint])
+  @@index([newsAnalysisId])
+}
+
+model ContentSlide {
+  id              String          @id @default(cuid())
+  contentId       String
+  order           Int
+  role            String
+  headline        String?
+  subheadline     String?
+  body            String?
+  keyPoint        String?
+  overlayText     String?
+  claimLevel      SlideClaimLevel @default(NONE)
+  showEvidence    Boolean         @default(false)
+  evidenceNote    String?
+  visualDirection Json?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  content         Content         @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  images          ContentImage[]
+
+  @@unique([contentId, order])
+}
+
+model ContentImage {
+  id                   String          @id @default(cuid())
+  contentId            String
+  slideId              String?
+  sourceType           ImageSourceType @default(AI)
+  storagePath          String?
+  publicUrl            String?
+  prompt               String?
+  provider             String?
+  model                String?
+  imageSource          String?
+  sourceUrl            String?
+  license              String?
+  copyrightStatus      CopyrightStatus @default(UNKNOWN)
+  attributionRequired  Boolean         @default(false)
+  metadata             Json?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+  content              Content         @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  slide                ContentSlide?   @relation(fields: [slideId], references: [id])
+}
+
+model ContentStatusHistory {
+  id         String         @id @default(cuid())
+  contentId  String
+  fromStatus ContentStatus?
+  toStatus   ContentStatus
+  reason     String?
+  actorId    String?
+  createdAt  DateTime       @default(now())
+  content    Content        @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  actor      User?          @relation(fields: [actorId], references: [id])
+}
+
+model PromptTemplate {
+  id        String   @id @default(cuid())
+  key       String
+  version   Int
+  name      String?
+  template  String
+  isActive  Boolean  @default(false)
+  metadata  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([key, version])
+  @@index([key, isActive])
+}
+
+model InstagramAccount {
+  id               String                  @id @default(cuid())
+  accountName      String
+  instagramUserId  String?
+  tokenEncrypted   String?
+  tokenExpiresAt   DateTime?
+  status           InstagramAccountStatus  @default(DISCONNECTED)
+  metadata         Json?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+  publications     Publication[]
+}
+
+model Publication {
+  id                   String            @id @default(cuid())
+  contentId            String            @unique
+  instagramAccountId   String?
+  igContainerId        String?
+  igMediaId            String?
+  status               PublicationStatus @default(PENDING)
+  publishedAt          DateTime?
+  errorMessage         String?
+  rawResponse          Json?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  content              Content           @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  account              InstagramAccount? @relation(fields: [instagramAccountId], references: [id])
+  insights             PublicationInsight[]
+}
+
+model PublicationInsight {
+  id              String   @id @default(cuid())
+  publicationId   String
+  impressions     Int?
+  reach           Int?
+  likes           Int?
+  comments        Int?
+  shares          Int?
+  saves           Int?
+  engagementRate  Float?
+  rawPayload      Json?
+  fetchedAt       DateTime @default(now())
+  publication     Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
+  @@index([publicationId])
+}
+
+model AIUsageLog {
+  id             String   @id @default(cuid())
+  provider       String
+  model          String
+  operation      String
+  inputTokens    Int?
+  outputTokens   Int?
+  imageCount     Int?
+  estimatedCost  Float?
+  executionMs    Int?
+  totalTokens    Int?
+  refType        String?
+  refId          String?
+  metadata       Json?
+  createdAt      DateTime @default(now())
+
+  @@index([provider, createdAt])
+  @@index([operation, createdAt])
+}
+
+model SystemSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
