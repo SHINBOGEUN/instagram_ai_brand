@@ -8,8 +8,8 @@ export default function NewsSourcesPage() {
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">News Sources</h2>
           <p className="mt-1 text-[var(--muted)]">
-            뉴스 출처는 NewsSource로만 관리합니다. News에 출처 문자열을 중복
-            저장하지 않습니다.
+            RSS / NewsAPI 소스에서 실제 피드를 수집하거나, MANUAL 출처를
+            등록합니다. 수집 결과는 News로 저장됩니다.
           </p>
         </div>
         <Link

@@ -2,6 +2,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -11,6 +12,7 @@ import {
 } from '@prisma/client';
 import { LlmProviderFactory } from '../../ai/llm/llm-provider.factory';
 import { AiUsageService } from '../../ai/usage/ai-usage.service';
+import { OpsAuditService } from '../../audit/ops-audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NEWS_ANALYSIS_JSON_SCHEMA } from './analysis.types';
 import { AnalysisOutputValidator } from './analysis-output.validator';
@@ -29,6 +31,7 @@ export class NewsAnalysisService {
     private readonly validator: AnalysisOutputValidator,
     private readonly importance: ImportanceScoreService,
     private readonly usage: AiUsageService,
+    @Optional() private readonly opsAudit?: OpsAuditService,
   ) {}
 
   async getLatest(newsId: string) {
@@ -217,10 +220,27 @@ export class NewsAnalysisService {
         return updated;
       });
 
+      await this.opsAudit?.write({
+        action: 'ANALYZE',
+        actor: 'admin',
+        targetType: 'News',
+        targetId: newsId,
+        result: 'SUCCESS',
+        metadata: { analysisId: saved.id, reused: false },
+      });
       return { analysis: saved, reused: false };
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Unknown analysis failure';
+      await this.opsAudit?.write({
+        action: 'ANALYZE',
+        actor: 'admin',
+        targetType: 'News',
+        targetId: newsId,
+        result: 'FAILED',
+        errorCode: 'ANALYZE_FAILED',
+        metadata: { message: message.slice(0, 200) },
+      });
       await this.prisma.newsAnalysis.update({
         where: { id: runningRow.id },
         data: {

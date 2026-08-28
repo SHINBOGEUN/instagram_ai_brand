@@ -3,8 +3,10 @@ export interface ImageGenerationRequest {
   model?: string;
   width?: number;
   height?: number;
+  aspectRatio?: string;
   /** Prefer background-only imagery; text overlays are applied by the app. */
   avoidEmbeddedText?: boolean;
+  negativePrompt?: string;
 }
 
 export interface ImageGenerationResult {
@@ -14,6 +16,8 @@ export interface ImageGenerationResult {
   imageBase64?: string;
   imageUrl?: string;
   mimeType?: string;
+  /** Provider-reported output tokens (Gemini image token metering). */
+  outputTokens?: number;
   raw?: unknown;
 }
 

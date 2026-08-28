@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { fetchApi } from "@/lib/api";
+import { adminApi } from "@/lib/admin-api";
 import { NEWS_STATUSES, NewsItem, NewsSource, NewsStatus } from "@/lib/types";
 
 type Props = {
@@ -90,13 +91,13 @@ export function NewsFormClient({ mode, newsId }: Props) {
 
     try {
       if (mode === "create") {
-        const created = await fetchApi<NewsItem>("/news", {
+        const created = await adminApi<NewsItem>("/news", {
           method: "POST",
           body: JSON.stringify(payload),
         });
         router.push(`/news/${created.id}`);
       } else if (newsId) {
-        await fetchApi<NewsItem>(`/news/${newsId}`, {
+        await adminApi<NewsItem>(`/news/${newsId}`, {
           method: "PATCH",
           body: JSON.stringify(payload),
         });

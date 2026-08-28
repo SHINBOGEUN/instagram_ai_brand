@@ -1,20 +1,27 @@
 import {
   BadRequestException,
   ConflictException,
+  Inject,
   Injectable,
   NotFoundException,
+  Optional,
+  forwardRef,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   AnalysisStatus,
   ContentStatus,
   ContentType,
+  ImagePipelineStatus,
+  ImageAssetRole,
   Prisma,
   SlideClaimLevel,
 } from '@prisma/client';
 import { createHash } from 'crypto';
 import { PromptTemplateService } from '../analysis/prompt-template.service';
+import { OpsAuditService } from '../../audit/ops-audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { PublicationService } from '../publication/publication.service';
 import { BrandGuideService } from './brand-guide.service';
 import { ContentPlannerService } from './content-planner.service';
 import { ContentWriterService } from './content-writer.service';
@@ -29,6 +36,10 @@ export class ContentGenerationService {
     private readonly planner: ContentPlannerService,
     private readonly writer: ContentWriterService,
     private readonly prompts: PromptTemplateService,
+    @Optional()
+    @Inject(forwardRef(() => PublicationService))
+    private readonly publications?: PublicationService,
+    @Optional() private readonly opsAudit?: OpsAuditService,
   ) {}
 
   async list(params?: { newsId?: string; status?: ContentStatus }) {
@@ -51,7 +62,12 @@ export class ContentGenerationService {
     const content = await this.prisma.content.findUnique({
       where: { id },
       include: {
-        slides: { orderBy: { order: 'asc' } },
+        slides: {
+          orderBy: { order: 'asc' },
+          include: {
+            images: { where: { isLatest: true } },
+          },
+        },
         news: { include: { newsSource: true } },
         newsAnalysis: true,
         brandGuide: true,
@@ -140,9 +156,9 @@ export class ContentGenerationService {
         version,
         isLatest: false,
         generationFingerprint: fingerprint,
-        sourceName: news.newsSource.name,
+        sourceName: attributionName(news),
         sourceUrl: news.sourceUrl,
-        attributionRequired: true,
+        attributionRequired: news.newsSource.attributionRequired ?? true,
         provider: this.config.get<string>('llm.provider') ?? 'openai',
         model,
       },
@@ -153,7 +169,7 @@ export class ContentGenerationService {
         analysis,
         brand,
         newsTitle: news.title,
-        sourceName: news.newsSource.name,
+        sourceName: attributionName(news),
         sourceUrl: news.sourceUrl,
         contentTypeHint: typeHint,
         contentId: placeholder.id,
@@ -164,7 +180,7 @@ export class ContentGenerationService {
         brand,
         plan: planned.plan,
         newsTitle: news.title,
-        sourceName: news.newsSource.name,
+        sourceName: attributionName(news),
         sourceUrl: news.sourceUrl,
         contentId: placeholder.id,
       });
@@ -234,6 +250,14 @@ export class ContentGenerationService {
         });
       });
 
+      await this.opsAudit?.write({
+        action: 'CONTENT_GENERATE',
+        actor: 'admin',
+        targetType: 'Content',
+        targetId: saved.id,
+        result: 'SUCCESS',
+        metadata: { newsId, version: saved.version },
+      });
       return { content: saved, reused: false };
     } catch (error) {
       const message =
@@ -293,7 +317,15 @@ export class ContentGenerationService {
         [planUsageId, written.usageLogId].filter(Boolean) as string[],
       );
 
-      return this.prisma.$transaction(async (tx) => {
+      const saved = await this.prisma.$transaction(async (tx) => {
+        await tx.contentImage.updateMany({
+          where: {
+            contentId,
+            assetRole: ImageAssetRole.RENDERED,
+            isLatest: true,
+          },
+          data: { isLatest: false },
+        });
         await tx.contentSlide.deleteMany({ where: { contentId } });
         await tx.contentSlide.createMany({
           data: written.draft.slides.map((slide) => ({
@@ -331,10 +363,22 @@ export class ContentGenerationService {
               : [written.usageLogId],
             editedByHuman: false,
             errorMessage: null,
+            imagePipelineStatus: ImagePipelineStatus.NOT_STARTED,
+            imageEstimatedCost: null,
           },
-          include: { slides: { orderBy: { order: 'asc' } } },
+          include: {
+            slides: {
+              orderBy: { order: 'asc' },
+              include: { images: { where: { isLatest: true } } },
+            },
+          },
         });
       });
+      await this.publications?.invalidateApprovalForContent(
+        contentId,
+        'content writing regenerated',
+      );
+      return saved;
     } catch (error) {
       await this.prisma.content.update({
         where: { id: contentId },
@@ -359,7 +403,7 @@ export class ContentGenerationService {
     },
   ) {
     await this.getOne(id);
-    return this.prisma.content.update({
+    const updated = await this.prisma.content.update({
       where: { id },
       data: {
         ...data,
@@ -368,6 +412,11 @@ export class ContentGenerationService {
       },
       include: { slides: { orderBy: { order: 'asc' } } },
     });
+    await this.publications?.invalidateApprovalForContent(
+      id,
+      'content fields edited',
+    );
+    return updated;
   }
 
   async updateSlide(
@@ -386,11 +435,16 @@ export class ContentGenerationService {
       where: { id: slideId },
       data,
     });
-    return this.prisma.content.update({
+    const updated = await this.prisma.content.update({
       where: { id: contentId },
       data: { status: ContentStatus.EDITED, editedByHuman: true },
       include: { slides: { orderBy: { order: 'asc' } } },
     });
+    await this.publications?.invalidateApprovalForContent(
+      contentId,
+      'slide edited',
+    );
+    return updated;
   }
 
   private fingerprint(input: {
@@ -425,4 +479,21 @@ export class ContentGenerationService {
     });
     return logs.reduce((sum, log) => sum + (log.estimatedCost ?? 0), 0);
   }
+}
+
+/** Prefer article host for DISCOVERY aggregators — do not present aggregator as the publisher. */
+function attributionName(news: {
+  sourceUrl: string | null;
+  newsSource: { name: string; ingestRole?: string | null };
+}): string {
+  const role = (news.newsSource.ingestRole || 'PUBLISHER').toUpperCase();
+  if (role === 'DISCOVERY' && news.sourceUrl) {
+    try {
+      const host = new URL(news.sourceUrl).hostname.replace(/^www\./, '');
+      if (host) return host;
+    } catch {
+      // fall through
+    }
+  }
+  return news.newsSource.name;
 }

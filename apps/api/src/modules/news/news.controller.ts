@@ -7,9 +7,11 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { NewsStatus } from '@prisma/client';
 import { IsBoolean, IsOptional } from 'class-validator';
+import { AdminBasicAuthGuard } from '../../auth/admin-basic-auth.guard';
 import { NewsAnalysisService } from '../analysis/news-analysis.service';
 import { CreateNewsDto, UpdateNewsDto } from './dto/news.dto';
 import { NewsService } from './news.service';
@@ -36,6 +38,7 @@ export class NewsController {
     return this.newsService.findAll({ status, sourceId, search });
   }
 
+  @UseGuards(AdminBasicAuthGuard)
   @Post(':id/analyze')
   analyze(@Param('id') id: string, @Body() body: AnalyzeNewsDto) {
     return this.analysisService.analyze(id, { force: body?.force === true });
@@ -56,16 +59,19 @@ export class NewsController {
     return this.newsService.findOne(id);
   }
 
+  @UseGuards(AdminBasicAuthGuard)
   @Post()
   create(@Body() dto: CreateNewsDto) {
     return this.newsService.create(dto);
   }
 
+  @UseGuards(AdminBasicAuthGuard)
   @Patch(':id')
   update(@Param('id') id: string, @Body() dto: UpdateNewsDto) {
     return this.newsService.update(id, dto);
   }
 
+  @UseGuards(AdminBasicAuthGuard)
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.newsService.remove(id);

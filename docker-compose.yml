@@ -33,11 +33,15 @@ services:
       IMAGE_MODEL: gemini-3.1-flash-image
       LLM_PROVIDER: openai
       LLM_MODEL: gpt-4o-mini
+      STORAGE_ROOT: /app/storage
+      STORAGE_PUBLIC_BASE_URL: http://localhost:3001/api/v1/assets
     ports:
       - "3001:3001"
     depends_on:
       db:
         condition: service_healthy
+    volumes:
+      - storage_data:/app/storage
 
   web:
     build:
@@ -57,3 +61,4 @@ services:
 
 volumes:
   postgres_data:
+  storage_data:

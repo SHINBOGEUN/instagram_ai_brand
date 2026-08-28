@@ -8,6 +8,7 @@ import {
   Post,
   Put,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ContentStatus } from '@prisma/client';
 import {
@@ -17,8 +18,11 @@ import {
   IsOptional,
   IsString,
 } from 'class-validator';
+import { AdminBasicAuthGuard } from '../../auth/admin-basic-auth.guard';
 import { BrandGuideService } from './brand-guide.service';
 import { ContentGenerationService } from './content-generation.service';
+import { Prisma } from '@prisma/client';
+import { UpdateBrandGuideDto } from './dto/update-brand-guide.dto';
 
 class GenerateContentDto {
   @IsOptional()
@@ -82,6 +86,7 @@ export class ContentController {
     private readonly brands: BrandGuideService,
   ) {}
 
+  @UseGuards(AdminBasicAuthGuard)
   @Post('news/:newsId/contents/generate')
   generate(
     @Param('newsId') newsId: string,
@@ -106,11 +111,13 @@ export class ContentController {
     return this.contents.getOne(id);
   }
 
+  @UseGuards(AdminBasicAuthGuard)
   @Patch('contents/:id')
   update(@Param('id') id: string, @Body() body: UpdateContentDto) {
     return this.contents.updateContent(id, body);
   }
 
+  @UseGuards(AdminBasicAuthGuard)
   @Patch('contents/:id/slides/:slideId')
   updateSlide(
     @Param('id') id: string,
@@ -120,6 +127,7 @@ export class ContentController {
     return this.contents.updateSlide(id, slideId, body);
   }
 
+  @UseGuards(AdminBasicAuthGuard)
   @Post('contents/:id/regenerate')
   async regenerate(@Param('id') id: string) {
     const current = await this.contents.getOne(id);
@@ -135,6 +143,7 @@ export class ContentController {
     });
   }
 
+  @UseGuards(AdminBasicAuthGuard)
   @Post('contents/:id/regenerate-writing')
   regenerateWriting(@Param('id') id: string) {
     return this.contents.regenerateWriting(id);
@@ -145,20 +154,9 @@ export class ContentController {
     return this.brands.getActive();
   }
 
+  @UseGuards(AdminBasicAuthGuard)
   @Put('brand-guide/:id')
-  updateBrandGuide(
-    @Param('id') id: string,
-    @Body()
-    body: {
-      brandName?: string;
-      toneOfVoice?: string;
-      targetAudience?: string;
-      ctaStyle?: string;
-      contentRules?: string;
-      preferredExpressions?: string[];
-      prohibitedExpressions?: string[];
-    },
-  ) {
-    return this.brands.update(id, body);
+  updateBrandGuide(@Param('id') id: string, @Body() body: UpdateBrandGuideDto) {
+    return this.brands.update(id, body as Prisma.BrandGuideUpdateInput);
   }
 }

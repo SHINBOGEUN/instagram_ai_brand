@@ -6,7 +6,8 @@ export default function NewsPage() {
       <header>
         <h2 className="text-2xl font-semibold tracking-tight">News</h2>
         <p className="mt-1 text-[var(--muted)]">
-          수동 뉴스 등록·목록·상태 관리. 출처는 NewsSource 관계를 사용합니다.
+          수동 등록 + RSS/NewsAPI 자동 수집 결과. 출처는 NewsSource 관계를
+          사용합니다.
         </p>
       </header>
       <NewsListClient />

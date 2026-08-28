@@ -79,4 +79,18 @@ export class BrandGuideService implements OnModuleInit {
       contentRules: brand.contentRules,
     };
   }
+
+  /** Visual fields for image prompt building and rendering (Phase 5). */
+  toVisualJson(brand: BrandGuide) {
+    return {
+      primaryColor: brand.primaryColor,
+      secondaryColor: brand.secondaryColor,
+      accentColor: brand.accentColor,
+      fontFamily: brand.fontFamily,
+      imageStyle: brand.imageStyle,
+      carouselStyle: brand.carouselStyle,
+      headlineStyle: brand.headlineStyle,
+      bodyStyle: brand.bodyStyle,
+    };
+  }
 }

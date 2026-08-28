@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
+import { BadRequestException } from '@nestjs/common';
 import { CreateNewsDto } from './dto/news.dto';
 import { NewsSourcesService } from './news-sources.service';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -72,5 +73,69 @@ describe('NewsSourcesService', () => {
         data: expect.objectContaining({ type: 'MANUAL' }),
       }),
     );
+  });
+
+  it('creates RSS source with feedUrl', async () => {
+    const prisma = {
+      newsSource: {
+        create: jest.fn().mockResolvedValue({
+          id: '1',
+          name: 'BBC',
+          type: 'RSS',
+          feedUrl: 'https://feeds.bbci.co.uk/news/world/rss.xml',
+        }),
+        findMany: jest.fn(),
+        findUnique: jest.fn(),
+        update: jest.fn(),
+        delete: jest.fn(),
+      },
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        NewsSourcesService,
+        { provide: PrismaService, useValue: prisma },
+      ],
+    }).compile();
+    const service = module.get(NewsSourcesService);
+
+    await service.create({
+      name: 'BBC',
+      type: 'RSS',
+      feedUrl: 'https://feeds.bbci.co.uk/news/world/rss.xml',
+    });
+
+    expect(prisma.newsSource.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          type: 'RSS',
+          feedUrl: 'https://feeds.bbci.co.uk/news/world/rss.xml',
+        }),
+      }),
+    );
+  });
+
+  it('rejects RSS source without feedUrl', async () => {
+    const prisma = {
+      newsSource: {
+        create: jest.fn(),
+        findMany: jest.fn(),
+        findUnique: jest.fn(),
+        update: jest.fn(),
+        delete: jest.fn(),
+      },
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        NewsSourcesService,
+        { provide: PrismaService, useValue: prisma },
+      ],
+    }).compile();
+    const service = module.get(NewsSourcesService);
+
+    expect(() =>
+      service.create({ name: 'Broken RSS', type: 'RSS' }),
+    ).toThrow(BadRequestException);
   });
 });

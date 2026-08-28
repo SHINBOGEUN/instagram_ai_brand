@@ -10,6 +10,17 @@ export type NewsSource = {
   name: string;
   type: string;
   baseUrl: string | null;
+  feedUrl?: string | null;
+  configJson?: Record<string, unknown> | null;
+  ingestRole?: string;
+  policyNote?: string | null;
+  termsUrl?: string | null;
+  attributionRequired?: boolean;
+  pollIntervalMinutes?: number;
+  lastCollectedAt?: string | null;
+  lastCollectError?: string | null;
+  lastCollectInserted?: number;
+  lastCollectSkipped?: number;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;

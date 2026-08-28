@@ -1,8 +1,21 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { fetchApi } from "@/lib/api";
+import { adminApi } from "@/lib/admin-api";
+
+type SlideImage = {
+  id: string;
+  assetRole: string;
+  status: string;
+  publicUrl: string | null;
+  width: number | null;
+  height: number | null;
+  isLatest: boolean;
+  errorMessage: string | null;
+};
 
 type Slide = {
   id: string;
@@ -15,6 +28,7 @@ type Slide = {
   claimLevel: string;
   evidenceNote: string | null;
   visualDirection: Record<string, unknown> | null;
+  images: SlideImage[];
 };
 
 type ContentDetail = {
@@ -32,6 +46,8 @@ type ContentDetail = {
   model: string | null;
   provider: string | null;
   totalEstimatedCost: number | null;
+  imagePipelineStatus: string;
+  imageEstimatedCost: number | null;
   editedByHuman: boolean;
   slides: Slide[];
   newsId: string | null;
@@ -44,12 +60,22 @@ const claimColor: Record<string, string> = {
   NONE: "bg-slate-50 border-slate-200",
 };
 
+const pipelineBadge: Record<string, string> = {
+  NOT_STARTED: "bg-slate-100 text-slate-700",
+  GENERATING: "bg-amber-100 text-amber-800",
+  PARTIAL: "bg-orange-100 text-orange-800",
+  READY: "bg-emerald-100 text-emerald-800",
+  FAILED: "bg-red-100 text-red-800",
+};
+
 export function ContentPreviewClient({ contentId }: { contentId: string }) {
   const [content, setContent] = useState<ContentDetail | null>(null);
   const [index, setIndex] = useState(0);
+  const [showOriginal, setShowOriginal] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [imageBusy, setImageBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -70,7 +96,7 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
     if (!content) return;
     setSaving(true);
     try {
-      const updated = await fetchApi<ContentDetail>(`/contents/${content.id}`, {
+      const updated = await adminApi<ContentDetail>(`/contents/${content.id}`, {
         method: "PATCH",
         body: JSON.stringify({
           title: content.title,
@@ -89,13 +115,19 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
   }
 
   async function regenerate(mode: "full" | "writing") {
+    const costNote =
+      mode === "full"
+        ? "전체 재생성은 LLM을 다시 호출하며 비용이 발생합니다. 진행할까요?"
+        : "문장 재생성은 LLM을 다시 호출하며 비용이 발생합니다. 진행할까요?";
+    if (!window.confirm(costNote)) return;
+
     setBusy(true);
     try {
       const path =
         mode === "full"
           ? `/contents/${contentId}/regenerate`
           : `/contents/${contentId}/regenerate-writing`;
-      const result = await fetchApi<{ content?: ContentDetail } | ContentDetail>(
+      const result = await adminApi<{ content?: ContentDetail } | ContentDetail>(
         path,
         { method: "POST", body: "{}" },
       );
@@ -113,6 +145,40 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
     }
   }
 
+  async function imageAction(
+    action: "generateAll" | "generateSlide" | "renderAll" | "renderSlide",
+  ) {
+    if (action === "generateAll" || action === "generateSlide") {
+      const providerHint =
+        "이미지 생성은 현재 IMAGE_PROVIDER(Gemini/FLUX/Mock)를 호출합니다. 유료 provider면 비용이 발생합니다. 진행할까요?";
+      if (!window.confirm(providerHint)) return;
+    }
+
+    setImageBusy(true);
+    try {
+      const slide = content?.slides[index];
+      let path = "";
+      if (action === "generateAll") path = `/contents/${contentId}/images/generate`;
+      if (action === "generateSlide" && slide)
+        path = `/contents/${contentId}/slides/${slide.id}/images/generate`;
+      if (action === "renderAll") path = `/contents/${contentId}/images/render`;
+      if (action === "renderSlide" && slide)
+        path = `/contents/${contentId}/slides/${slide.id}/images/render`;
+      if (!path) return;
+
+      const updated = await adminApi<ContentDetail>(path, {
+        method: "POST",
+        body: "{}",
+      });
+      setContent(updated);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "이미지 작업 실패");
+      await load();
+    } finally {
+      setImageBusy(false);
+    }
+  }
+
   if (!content) {
     return (
       <p className="text-sm text-[var(--muted)]">{error || "불러오는 중…"}</p>
@@ -120,6 +186,20 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
   }
 
   const slide = content.slides[index];
+  const rendered = slide?.images?.find(
+    (img) => img.assetRole === "RENDERED" && img.isLatest,
+  );
+  const original = slide?.images?.find(
+    (img) => img.assetRole === "ORIGINAL" && img.isLatest,
+  );
+  const displayImage =
+    showOriginal && original?.publicUrl
+      ? original
+      : rendered?.publicUrl
+        ? rendered
+        : original;
+  const imageGenerating =
+    content.imagePipelineStatus === "GENERATING" || imageBusy;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
@@ -132,33 +212,57 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
               <p className="text-white/60">{content.type}</p>
             </div>
           </div>
-          <div className="aspect-square bg-gradient-to-br from-slate-800 to-slate-950 p-5">
-            {slide ? (
-              <div className="flex h-full flex-col justify-between">
-                <div>
-                  <p className="text-[10px] uppercase tracking-widest text-emerald-300">
-                    {slide.claimLevel}
-                  </p>
-                  <h3 className="mt-2 text-xl font-semibold leading-snug">
-                    {slide.headline}
-                  </h3>
-                  {slide.subheadline ? (
-                    <p className="mt-2 text-sm text-white/70">{slide.subheadline}</p>
+
+          {displayImage?.publicUrl ? (
+            <Image
+              src={displayImage.publicUrl}
+              alt={`slide ${index + 1}`}
+              width={1080}
+              height={1080}
+              unoptimized
+              className="aspect-square w-full object-cover"
+            />
+          ) : (
+            <div className="aspect-square bg-gradient-to-br from-slate-800 to-slate-950 p-5">
+              {slide ? (
+                <div className="flex h-full flex-col justify-between">
+                  <div>
+                    <p className="text-[10px] uppercase tracking-widest text-emerald-300">
+                      {slide.claimLevel}
+                    </p>
+                    <h3 className="mt-2 text-xl font-semibold leading-snug">
+                      {slide.headline}
+                    </h3>
+                    {slide.subheadline ? (
+                      <p className="mt-2 text-sm text-white/70">
+                        {slide.subheadline}
+                      </p>
+                    ) : null}
+                    <p className="mt-4 text-sm leading-relaxed text-white/85">
+                      {slide.body}
+                    </p>
+                  </div>
+                  {slide.keyPoint ? (
+                    <p className="rounded-lg bg-white/10 px-3 py-2 text-xs">
+                      {slide.keyPoint}
+                    </p>
                   ) : null}
-                  <p className="mt-4 text-sm leading-relaxed text-white/85">
-                    {slide.body}
-                  </p>
                 </div>
-                {slide.keyPoint ? (
-                  <p className="rounded-lg bg-white/10 px-3 py-2 text-xs">
-                    {slide.keyPoint}
-                  </p>
-                ) : null}
-              </div>
-            ) : (
-              <p className="text-sm text-white/60">슬라이드 없음</p>
-            )}
+              ) : (
+                <p className="text-sm text-white/60">슬라이드 없음</p>
+              )}
+            </div>
+          )}
+
+          <div className="px-4 py-3 text-xs text-white/80">
+            <p className="line-clamp-4">{content.caption}</p>
+            {content.hashtags.length > 0 ? (
+              <p className="mt-2 text-sky-300">
+                {content.hashtags.map((h) => `#${h.replace(/^#/, "")}`).join(" ")}
+              </p>
+            ) : null}
           </div>
+
           <div className="flex items-center justify-between px-4 py-3 text-xs">
             <button
               type="button"
@@ -183,6 +287,7 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
             </button>
           </div>
         </div>
+
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -195,10 +300,83 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
           <button
             type="button"
             disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setError(null);
+              try {
+                const pubRes = await fetch(
+                  `/api/admin/contents/${contentId}/publications`,
+                  {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ actor: "admin" }),
+                  },
+                );
+                if (!pubRes.ok) {
+                  throw new Error(`Publication create failed: ${pubRes.status}`);
+                }
+                const pub = (await pubRes.json()) as { id: string };
+                const submitRes = await fetch(
+                  `/api/admin/publications/${pub.id}/submit-review`,
+                  {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ actor: "admin" }),
+                  },
+                );
+                if (!submitRes.ok) {
+                  throw new Error(`Submit review failed: ${submitRes.status}`);
+                }
+                window.location.href = "/publications";
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "검토 요청 실패");
+              } finally {
+                setBusy(false);
+              }
+            }}
+            className="rounded-md bg-[var(--accent)] px-3 py-2 text-sm text-white disabled:opacity-50"
+          >
+            게시 검토 요청
+          </button>
+          <button
+            type="button"
+            disabled={busy}
             onClick={() => void regenerate("writing")}
             className="rounded-md border border-[var(--border)] bg-white px-3 py-2 text-sm disabled:opacity-50"
           >
             문장만 재생성
+          </button>
+          <button
+            type="button"
+            disabled={imageGenerating}
+            onClick={() => void imageAction("generateAll")}
+            className="rounded-md border border-[var(--border)] bg-white px-3 py-2 text-sm disabled:opacity-50"
+          >
+            전체 이미지 생성
+          </button>
+          <button
+            type="button"
+            disabled={imageGenerating || !slide}
+            onClick={() => void imageAction("generateSlide")}
+            className="rounded-md border border-[var(--border)] bg-white px-3 py-2 text-sm disabled:opacity-50"
+          >
+            이 슬라이드 이미지 재생성
+          </button>
+          <button
+            type="button"
+            disabled={imageGenerating}
+            onClick={() => void imageAction("renderAll")}
+            className="rounded-md border border-[var(--border)] bg-white px-3 py-2 text-sm disabled:opacity-50"
+          >
+            전체 Re-render
+          </button>
+          <button
+            type="button"
+            disabled={imageGenerating || !slide}
+            onClick={() => void imageAction("renderSlide")}
+            className="rounded-md border border-[var(--border)] bg-white px-3 py-2 text-sm disabled:opacity-50"
+          >
+            이 슬라이드 Re-render
           </button>
           {content.newsId ? (
             <Link
@@ -209,6 +387,29 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
             </Link>
           ) : null}
         </div>
+
+        <div className="flex flex-wrap gap-2 text-xs">
+          <span
+            className={`rounded px-2 py-1 ${pipelineBadge[content.imagePipelineStatus] ?? pipelineBadge.NOT_STARTED}`}
+          >
+            images: {content.imagePipelineStatus}
+          </span>
+          {original?.publicUrl ? (
+            <button
+              type="button"
+              className="rounded border px-2 py-1"
+              onClick={() => setShowOriginal((v) => !v)}
+            >
+              {showOriginal ? "RENDERED 보기" : "ORIGINAL 보기"}
+            </button>
+          ) : null}
+        </div>
+
+        {(rendered?.errorMessage || original?.errorMessage) && (
+          <p className="text-xs text-red-600">
+            {rendered?.errorMessage || original?.errorMessage}
+          </p>
+        )}
       </div>
 
       <div className="space-y-4">
@@ -216,14 +417,22 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
           <Meta label="Status" value={content.status} />
           <Meta label="Type" value={content.type} />
           <Meta
-            label="Model"
+            label="LLM Model"
             value={`${content.provider ?? "-"} / ${content.model ?? "-"}`}
           />
           <Meta
-            label="AI Cost"
+            label="LLM Cost"
             value={
               content.totalEstimatedCost != null
-                ? `$${content.totalEstimatedCost}`
+                ? `$${content.totalEstimatedCost.toFixed(4)}`
+                : "-"
+            }
+          />
+          <Meta
+            label="Image Cost"
+            value={
+              content.imageEstimatedCost != null
+                ? `$${content.imageEstimatedCost.toFixed(4)}`
                 : "-"
             }
           />
@@ -247,6 +456,9 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
             >
               <p className="text-xs font-semibold">
                 #{item.order} {item.role} · {item.claimLevel}
+                {item.images?.some((i) => i.status === "SUCCEEDED")
+                  ? " · img ✓"
+                  : ""}
               </p>
               <p className="mt-1 font-medium">{item.headline}</p>
               <p className="mt-1 whitespace-pre-wrap">{item.body}</p>
@@ -269,7 +481,9 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
         </label>
 
         <label className="block text-sm">
-          <span className="mb-1 block text-[var(--muted)]">Hashtags (space separated)</span>
+          <span className="mb-1 block text-[var(--muted)]">
+            Hashtags (space separated)
+          </span>
           <input
             className="w-full rounded-md border border-[var(--border)] px-3 py-2"
             value={content.hashtags.join(" ")}

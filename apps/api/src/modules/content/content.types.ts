@@ -152,6 +152,7 @@ Plan ONLY from the provided NewsAnalysis JSON. Do not invent facts.
 Prefer Instagram-native structure: strong first-slide hook, short mobile-readable beats, clear CTA.
 Use FACT slides for confirmed facts, INFERENCE slides with soft wording intent, never put UNCERTAIN items as definitive headlines.
 Do not copy article text verbatim — restructure for social.
+Never reproduce multi-sentence passages from the source article. Transform facts into original social copy.
 Respond with the required JSON schema only.`;
 
 export const CONTENT_PLANNING_USER = `Create an Instagram content plan.
@@ -173,6 +174,8 @@ sourceUrl={{sourceUrl}}`;
 
 export const CONTENT_WRITING_SYSTEM = `You are an Instagram content writer for a news media brand.
 Write ONLY from NewsAnalysis + ContentPlan. Do not invent facts or copy the article verbatim.
+Never paste sentences from the source article. Rewrite facts into original headlines/bodies for Instagram.
+Always keep source attribution intent (sourceName/sourceUrl) for later overlay — do not claim the story as original reporting.
 
 Claim wording rules:
 - FACT: definitive phrasing allowed only for analysis.facts

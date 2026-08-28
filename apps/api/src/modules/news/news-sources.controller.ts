@@ -7,7 +7,9 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { AdminBasicAuthGuard } from '../../auth/admin-basic-auth.guard';
 import {
   CreateNewsSourceDto,
   UpdateNewsSourceDto,
@@ -28,16 +30,19 @@ export class NewsSourcesController {
     return this.newsSourcesService.findOne(id);
   }
 
+  @UseGuards(AdminBasicAuthGuard)
   @Post()
   create(@Body() dto: CreateNewsSourceDto) {
     return this.newsSourcesService.create(dto);
   }
 
+  @UseGuards(AdminBasicAuthGuard)
   @Patch(':id')
   update(@Param('id') id: string, @Body() dto: UpdateNewsSourceDto) {
     return this.newsSourcesService.update(id, dto);
   }
 
+  @UseGuards(AdminBasicAuthGuard)
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.newsSourcesService.remove(id);

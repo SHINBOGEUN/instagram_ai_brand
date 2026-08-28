@@ -8,6 +8,7 @@ import { FluxImageProvider } from '../providers/image/flux-image.provider';
 import { GeminiImageProvider } from '../providers/image/gemini-image.provider';
 import { ImageProviderFactory } from '../providers/image/image-provider.factory';
 import { OpenAiImageProvider } from '../providers/image/openai-image.provider';
+import { MockImageProvider } from '../providers/image/mock-image.provider';
 import { ProvidersController } from './providers.controller';
 
 @Module({
@@ -20,6 +21,7 @@ import { ProvidersController } from './providers.controller';
     GeminiImageProvider,
     OpenAiImageProvider,
     FluxImageProvider,
+    MockImageProvider,
     ImageProviderFactory,
     AiUsageService,
   ],

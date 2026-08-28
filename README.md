@@ -2,7 +2,7 @@
 
 AI 기반 Instagram 콘텐츠 자동화 플랫폼 (Admin + API).
 
-현재 상태: **Phase 4 — Content Generation 완료** (이미지/Instagram/Scheduler는 미구현)
+현재 상태: **Phase 6 — News Collection** (RSS/NewsAPI 실수집 + Phase 5 이미지 파이프라인)
 
 ## 기술 스택
 
@@ -12,7 +12,8 @@ AI 기반 Instagram 콘텐츠 자동화 플랫폼 (Admin + API).
 - ORM: Prisma
 - Infra: Docker / Docker Compose
 - LLM (MVP): OpenAI (Provider abstraction 준비)
-- Image (MVP): Gemini (Provider abstraction 준비)
+- Image (MVP): Gemini / FLUX / Mock (Provider abstraction)
+- News collect: RSS (`rss-parser`) + optional NewsAPI.org
 
 ## 디렉터리
 
@@ -48,8 +49,14 @@ cp .env.example .env
 | `OPENAI_API_KEY` | Phase 3부터 사용 |
 | `IMAGE_PROVIDER` | 기본 `gemini` |
 | `IMAGE_MODEL` | 예: `gemini-3.1-flash-image` |
-| `GOOGLE_AI_API_KEY` | Phase 5부터 사용 |
+| `GOOGLE_AI_API_KEY` | Phase 5 이미지 생성 |
+| `IMAGE_OUTPUT_WIDTH` / `IMAGE_OUTPUT_HEIGHT` | 출력 크기 (기본 1080) |
+| `STORAGE_ROOT` | 이미지 파일 저장 경로 |
+| `STORAGE_PUBLIC_BASE_URL` | Admin이 사용하는 이미지 URL base |
+| `NEWS_AUTO_COLLECT_ENABLED` | `true`면 시간당 자동 수집 |
+| `NEWS_API_KEY` | NewsAPI.org 키 (type=NEWS_API일 때) |
 
+뉴스 수집 설계: [docs/news-collection.md](docs/news-collection.md)
 ## 로컬 개발 (권장)
 
 ### 1) DB만 Docker로 실행
@@ -109,6 +116,8 @@ npm test
 - [database](docs/database.md)
 - [api](docs/api.md)
 - [ai](docs/ai.md)
+- [news-collection](docs/news-collection.md)
+- [instagram-publishing-policy](docs/instagram-publishing-policy.md)
 - [instagram](docs/instagram.md)
 - [deployment](docs/deployment.md)
 - [cost](docs/cost.md)

@@ -1,5 +1,5 @@
-import PlaceholderPage from "@/components/PlaceholderPage";
+import { BrandGuideClient } from "@/components/brand/BrandGuideClient";
 
 export default function Page() {
-  return <PlaceholderPage title="Brand Guide" phase="Phase 6" />;
+  return <BrandGuideClient />;
 }

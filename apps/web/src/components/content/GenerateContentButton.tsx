@@ -2,17 +2,26 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { fetchApi } from "@/lib/api";
+import { adminApi } from "@/lib/admin-api";
 
 export function GenerateContentButton({ newsId }: { newsId: string }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   async function onGenerate(force: boolean) {
+    if (
+      !window.confirm(
+        force
+          ? "강제 재생성은 LLM을 다시 호출하며 비용이 발생합니다. 진행할까요?"
+          : "AI 콘텐츠 생성은 Planning+Writing LLM 호출로 비용이 발생할 수 있습니다. 진행할까요?",
+      )
+    ) {
+      return;
+    }
     setBusy(true);
     setMessage(null);
     try {
-      const result = await fetchApi<{
+      const result = await adminApi<{
         reused: boolean;
         content: { id: string };
       }>(`/news/${newsId}/contents/generate`, {

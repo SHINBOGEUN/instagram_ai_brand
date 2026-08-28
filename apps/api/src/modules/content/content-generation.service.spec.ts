@@ -54,6 +54,9 @@ describe('ContentGenerationService', () => {
         createMany: jest.fn(),
         update: jest.fn(),
       },
+      contentImage: {
+        updateMany: jest.fn(),
+      },
       aIUsageLog: {
         findMany: jest.fn().mockResolvedValue([
           { estimatedCost: 0.001 },

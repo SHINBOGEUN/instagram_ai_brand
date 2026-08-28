@@ -19,3 +19,11 @@ sha256 of:
 - BrandGuide extended fields (no separate table): preferredExpressions, emojiPolicy, hashtagPolicy, ctaStyle, contentRules, isDefault
 - generationFingerprint:
   `newsAnalysisId|brandGuideId|contentType|planPrompt|writePrompt|model`
+
+## Phase 6 NewsSource collect fields
+
+- `type`: `MANUAL` | `RSS` | `NEWS_API`
+- `feedUrl`: RSS/Atom URL
+- `configJson`: NewsAPI query/country/category/endpoint
+- `pollIntervalMinutes`, `lastCollectedAt`, `lastCollectError`, `lastCollectInserted`, `lastCollectSkipped`
+- Dedupe key for ingest: `News.sourceUrl` (unique)

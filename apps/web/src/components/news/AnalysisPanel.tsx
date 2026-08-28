@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { fetchApi } from "@/lib/api";
+import { adminApi } from "@/lib/admin-api";
 
 type Claim = { text: string; evidence?: string | null; basis?: string | null; reason?: string | null };
 type Entity = { name: string; type: string; role?: string | null };
@@ -66,10 +67,19 @@ export function AnalysisPanel({ newsId }: { newsId: string }) {
   }, [load]);
 
   async function runAnalyze(force: boolean) {
+    if (
+      !window.confirm(
+        force
+          ? "강제 재분석은 LLM을 다시 호출하며 비용이 발생합니다. 진행할까요?"
+          : "AI 분석은 LLM 호출로 비용이 발생할 수 있습니다. 진행할까요?",
+      )
+    ) {
+      return;
+    }
     setRunning(true);
     setError(null);
     try {
-      await fetchApi(`/news/${newsId}/analyze`, {
+      await adminApi(`/news/${newsId}/analyze`, {
         method: "POST",
         body: JSON.stringify({ force }),
       });

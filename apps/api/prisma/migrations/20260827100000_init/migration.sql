@@ -1,4 +1,4 @@
-﻿-- CreateEnum
+-- CreateEnum
 CREATE TYPE "ContentType" AS ENUM ('SINGLE_IMAGE', 'CAROUSEL', 'REEL', 'STORY');
 
 -- CreateEnum

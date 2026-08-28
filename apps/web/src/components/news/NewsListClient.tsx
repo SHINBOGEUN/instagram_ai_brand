@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fetchApi } from "@/lib/api";
+import { adminApi } from "@/lib/admin-api";
 import { NewsItem, NewsStatus } from "@/lib/types";
 
 function formatDate(value: string | null | undefined) {
@@ -44,7 +45,7 @@ export function NewsListClient() {
   async function onDelete(id: string) {
     if (!confirm("이 뉴스를 삭제할까요?")) return;
     try {
-      await fetchApi(`/news/${id}`, { method: "DELETE" });
+      await adminApi(`/news/${id}`, { method: "DELETE" });
       await load();
     } catch (err) {
       alert(err instanceof Error ? err.message : "삭제 실패");

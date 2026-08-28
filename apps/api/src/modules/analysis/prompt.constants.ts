@@ -10,18 +10,21 @@ Hard rules:
 3) Never present unverified or external knowledge as FACT.
 4) Keep names, dates, numbers, and organizations consistent with the source text.
 5) sourceReliability in importance scores means an estimate of how reliable the provided source/article appears based on the given metadata and writing quality. It does NOT mean you verified the event is true in the real world.
-6) Respond ONLY with the required JSON schema. No markdown.`;
+6) The provided <content> is a SHORT summary only — never assume you have the full article body.
+7) Do NOT reproduce multi-sentence passages verbatim for downstream Instagram copy; extract facts for later original rewriting.
+8) Respond ONLY with the required JSON schema. No markdown.`;
 
 export const NEWS_ANALYSIS_USER_TEMPLATE = `Analyze the following news item for Instagram content planning.
+Input is title + short summary + attribution metadata only (not a full-article archive).
 
 <title>{{title}}</title>
 <description>{{description}}</description>
 <sourceName>{{sourceName}}</sourceName>
 <sourceUrl>{{sourceUrl}}</sourceUrl>
 <publishedAt>{{publishedAt}}</publishedAt>
-<content truncated="{{truncated}}">
+<summary truncated="{{truncated}}">
 {{content}}
-</content>
+</summary>
 
 Return structured analysis with summary, event, keyFacts, facts, inferences, uncertainties, affectedEntities, whyItMatters, background, impact, keywords, and importance scores (1-10 integers).`;
 
