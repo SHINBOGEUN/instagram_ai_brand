@@ -31,6 +31,13 @@ export default () => ({
     googleApiKey: process.env.GOOGLE_AI_API_KEY,
     openaiApiKey: process.env.OPENAI_API_KEY,
     fluxApiKey: process.env.FLUX_API_KEY,
+    storageRoot: process.env.IMAGE_STORAGE_ROOT ?? 'storage/images',
+    publicBaseUrl:
+      process.env.IMAGE_PUBLIC_BASE_URL ??
+      'http://localhost:3001/api/v1/assets',
+    width: parseInt(process.env.IMAGE_WIDTH ?? '1080', 10),
+    height: parseInt(process.env.IMAGE_HEIGHT ?? '1080', 10),
+    pricePerImage: parseFloat(process.env.IMAGE_PRICE_PER_UNIT ?? '0.04'),
   },
   flags: {
     allowUnlicensedArticleImages:

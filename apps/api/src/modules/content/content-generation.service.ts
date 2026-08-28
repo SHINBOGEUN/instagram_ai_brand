@@ -9,6 +9,8 @@ import {
   AnalysisStatus,
   ContentStatus,
   ContentType,
+  ImageAssetRole,
+  ImagePipelineStatus,
   Prisma,
   SlideClaimLevel,
 } from '@prisma/client';
@@ -52,6 +54,7 @@ export class ContentGenerationService {
       where: { id },
       include: {
         slides: { orderBy: { order: 'asc' } },
+        images: { where: { isLatest: true }, orderBy: { createdAt: 'desc' } },
         news: { include: { newsSource: true } },
         newsAnalysis: true,
         brandGuide: true,
@@ -270,10 +273,23 @@ export class ContentGenerationService {
     if (!news) throw new BadRequestException('News missing');
 
     const plan = existing.planJson as unknown as ContentPlan;
-    await this.prisma.content.update({
-      where: { id: contentId },
-      data: { status: ContentStatus.GENERATING },
-    });
+    await this.prisma.$transaction([
+      this.prisma.content.update({
+        where: { id: contentId },
+        data: {
+          status: ContentStatus.GENERATING,
+          imagePipelineStatus: ImagePipelineStatus.NOT_STARTED,
+        },
+      }),
+      this.prisma.contentImage.updateMany({
+        where: {
+          contentId,
+          role: ImageAssetRole.RENDERED,
+          isLatest: true,
+        },
+        data: { isLatest: false },
+      }),
+    ]);
 
     try {
       const written = await this.writer.write({
@@ -424,5 +440,19 @@ export class ContentGenerationService {
       select: { estimatedCost: true },
     });
     return logs.reduce((sum, log) => sum + (log.estimatedCost ?? 0), 0);
+  }
+
+  async sumImageCostsForContent(contentId: string) {
+    const images = await this.prisma.contentImage.findMany({
+      where: { contentId, isLatest: true },
+      select: { metadata: true },
+    });
+    const usageLogIds = images
+      .map((img) => {
+        const meta = img.metadata as { usageLogId?: string } | null;
+        return meta?.usageLogId;
+      })
+      .filter((id): id is string => Boolean(id));
+    return this.sumCosts(usageLogIds);
   }
 }

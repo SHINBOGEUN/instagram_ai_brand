@@ -54,13 +54,23 @@ describe('ContentGenerationService', () => {
         createMany: jest.fn(),
         update: jest.fn(),
       },
+      contentImage: {
+        updateMany: jest.fn(),
+        findMany: jest.fn(),
+      },
       aIUsageLog: {
         findMany: jest.fn().mockResolvedValue([
           { estimatedCost: 0.001 },
           { estimatedCost: 0.002 },
         ]),
       },
-      $transaction: jest.fn(async (fn: any) => fn(prisma)),
+      $transaction: jest.fn(async (arg: any) => {
+        if (typeof arg === 'function') return arg(prisma);
+        if (Array.isArray(arg)) {
+          return Promise.all(arg);
+        }
+        return arg;
+      }),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -281,6 +291,7 @@ describe('ContentGenerationService', () => {
       promptKey: 'CONTENT_WRITING',
       promptVersion: 1,
     });
+    prisma.contentImage.updateMany.mockResolvedValue({ count: 1 });
     prisma.contentSlide.deleteMany.mockResolvedValue({});
     prisma.contentSlide.createMany.mockResolvedValue({});
     prisma.content.update.mockResolvedValue({

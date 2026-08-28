@@ -7,6 +7,7 @@ import { OpenAiProvider } from './llm/openai.provider';
 import { FluxImageProvider } from '../providers/image/flux-image.provider';
 import { GeminiImageProvider } from '../providers/image/gemini-image.provider';
 import { ImageProviderFactory } from '../providers/image/image-provider.factory';
+import { MockImageProvider } from '../providers/image/mock-image.provider';
 import { OpenAiImageProvider } from '../providers/image/openai-image.provider';
 import { ProvidersController } from './providers.controller';
 
@@ -18,6 +19,7 @@ import { ProvidersController } from './providers.controller';
     ClaudeProvider,
     LlmProviderFactory,
     GeminiImageProvider,
+    MockImageProvider,
     OpenAiImageProvider,
     FluxImageProvider,
     ImageProviderFactory,

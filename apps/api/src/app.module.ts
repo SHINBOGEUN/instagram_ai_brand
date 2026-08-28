@@ -7,6 +7,7 @@ import { SettingsModule } from './modules/settings/settings.module';
 import { NewsModule } from './modules/news/news.module';
 import { AnalysisModule } from './modules/analysis/analysis.module';
 import { ContentModule } from './modules/content/content.module';
+import { ImageModule } from './modules/image/image.module';
 import { AiModule } from './ai/ai.module';
 
 @Module({
@@ -22,6 +23,7 @@ import { AiModule } from './ai/ai.module';
     AnalysisModule,
     NewsModule,
     ContentModule,
+    ImageModule,
     AiModule,
   ],
 })

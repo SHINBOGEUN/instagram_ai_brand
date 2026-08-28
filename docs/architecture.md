@@ -1,4 +1,4 @@
-# Architecture (Phase 1)
+# Architecture (Phase 5)
 
 ## Overview
 
@@ -6,7 +6,9 @@
 Next.js Admin  --REST-->  NestJS API  --Prisma-->  PostgreSQL
                                |
                                +-- LlmProviderFactory (openai default)
-                               +-- ImageProviderFactory (gemini default)
+                               +-- ImageProviderFactory (gemini | mock)
+                               +-- ImagePipelineService → StorageService
+                               +-- ImageRenderService (@napi-rs/canvas)
 ```
 
 ## Principles

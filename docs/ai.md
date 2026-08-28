@@ -43,8 +43,17 @@ ANALYSIS_MAX_CONTENT_CHARS=8000
 
 ```env
 IMAGE_PROVIDER=gemini
-IMAGE_MODEL=gemini-3.1-flash-image
+IMAGE_MODEL=gemini-2.0-flash-preview-image-generation
 GOOGLE_AI_API_KEY=
+IMAGE_PROVIDER=mock   # tests without API key
+IMAGE_PRICE_PER_UNIT=0.04
 ```
 
-> Legacy Imagen IDs were shut down. Use Gemini Image models. Do not implement image gen in Phase 4.
+Phase 5 pipeline:
+
+1. `ImagePromptBuilder` — brand + slide visualDirection → background prompt
+2. `ImageProviderFactory` — `gemini` (real fetch) or `mock` (tests)
+3. `ImagePipelineService` — generate BACKGROUND per slide, versioned `ContentImage`
+4. `ImageRenderService` — `@napi-rs/canvas` text overlay → RENDERED assets
+5. `AIUsageLog` — image costs via `imageCount` + `IMAGE_PRICE_PER_UNIT` (no `imageUsageLogIds` on Content)
+6. `regenerate-writing` resets `imagePipelineStatus=NOT_STARTED` and invalidates latest RENDERED images

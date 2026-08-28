@@ -10,6 +10,7 @@ export type RecordUsageInput = {
   inputTokens?: number;
   outputTokens?: number;
   totalTokens?: number;
+  imageCount?: number;
   executionMs?: number;
   refType?: string;
   refId?: string;
@@ -34,11 +35,18 @@ export class AiUsageService {
     return Math.round(cost * 1_000_000) / 1_000_000;
   }
 
+  estimateImageCost(imageCount = 1): number {
+    const pricePerImage =
+      this.config.get<number>('image.pricePerImage') ?? 0.04;
+    const cost = imageCount * pricePerImage;
+    return Math.round(cost * 1_000_000) / 1_000_000;
+  }
+
   async record(input: RecordUsageInput) {
-    const estimatedCost = this.estimateCost(
-      input.inputTokens ?? 0,
-      input.outputTokens ?? 0,
-    );
+    const estimatedCost =
+      input.imageCount != null && input.imageCount > 0
+        ? this.estimateImageCost(input.imageCount)
+        : this.estimateCost(input.inputTokens ?? 0, input.outputTokens ?? 0);
     const totalTokens =
       input.totalTokens ??
       (input.inputTokens ?? 0) + (input.outputTokens ?? 0);
@@ -50,6 +58,7 @@ export class AiUsageService {
         operation: input.operation,
         inputTokens: input.inputTokens,
         outputTokens: input.outputTokens,
+        imageCount: input.imageCount,
         totalTokens,
         estimatedCost,
         executionMs: input.executionMs,
