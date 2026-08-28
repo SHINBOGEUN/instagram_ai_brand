@@ -9,7 +9,7 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { ContentStatus } from '@prisma/client';
+import { ContentStatus, Prisma } from '@prisma/client';
 import {
   IsArray,
   IsBoolean,
@@ -151,14 +151,22 @@ export class ContentController {
     @Body()
     body: {
       brandName?: string;
+      brandDescription?: string;
       toneOfVoice?: string;
       targetAudience?: string;
       ctaStyle?: string;
       contentRules?: string;
+      primaryColor?: string;
+      secondaryColor?: string;
+      accentColor?: string;
+      fontFamily?: string;
+      imageStyle?: Record<string, unknown>;
+      headlineStyle?: Record<string, unknown>;
+      bodyStyle?: Record<string, unknown>;
       preferredExpressions?: string[];
       prohibitedExpressions?: string[];
     },
   ) {
-    return this.brands.update(id, body);
+    return this.brands.update(id, body as Prisma.BrandGuideUpdateInput);
   }
 }

@@ -55,6 +55,20 @@ enum CopyrightStatus {
   FORBIDDEN
 }
 
+enum ImageAssetRole {
+  BACKGROUND
+  RENDERED
+}
+
+enum ImagePipelineStatus {
+  NOT_STARTED
+  GENERATING
+  GENERATED
+  RENDERING
+  RENDERED
+  FAILED
+}
+
 enum InstagramAccountStatus {
   ACTIVE
   DISCONNECTED
@@ -235,6 +249,7 @@ model Content {
   promptVersionWrite    Int?
   totalEstimatedCost    Float?
   usageLogIds           Json?
+  imagePipelineStatus   ImagePipelineStatus    @default(NOT_STARTED)
   editedByHuman         Boolean                @default(false)
   qualityReport         Json?
   errorMessage          String?
@@ -283,10 +298,14 @@ model ContentSlide {
 }
 
 model ContentImage {
-  id                   String          @id @default(cuid())
+  id                   String               @id @default(cuid())
   contentId            String
   slideId              String?
-  sourceType           ImageSourceType @default(AI)
+  role                 ImageAssetRole       @default(BACKGROUND)
+  version              Int                  @default(1)
+  isLatest             Boolean              @default(true)
+  pipelineStatus       ImagePipelineStatus?
+  sourceType           ImageSourceType      @default(AI)
   storagePath          String?
   publicUrl            String?
   prompt               String?
@@ -295,13 +314,16 @@ model ContentImage {
   imageSource          String?
   sourceUrl            String?
   license              String?
-  copyrightStatus      CopyrightStatus @default(UNKNOWN)
-  attributionRequired  Boolean         @default(false)
+  copyrightStatus      CopyrightStatus      @default(UNKNOWN)
+  attributionRequired  Boolean              @default(false)
   metadata             Json?
-  createdAt            DateTime        @default(now())
-  updatedAt            DateTime        @updatedAt
-  content              Content         @relation(fields: [contentId], references: [id], onDelete: Cascade)
-  slide                ContentSlide?   @relation(fields: [slideId], references: [id])
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  content              Content              @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  slide                ContentSlide?        @relation(fields: [slideId], references: [id])
+
+  @@index([contentId, role, isLatest])
+  @@index([contentId, slideId, role, isLatest])
 }
 
 model ContentStatusHistory {

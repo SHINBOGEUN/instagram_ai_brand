@@ -19,3 +19,10 @@ sha256 of:
 - BrandGuide extended fields (no separate table): preferredExpressions, emojiPolicy, hashtagPolicy, ctaStyle, contentRules, isDefault
 - generationFingerprint:
   `newsAnalysisId|brandGuideId|contentType|planPrompt|writePrompt|model`
+
+## Phase 5 ContentImage
+
+- `ImageAssetRole`: BACKGROUND | RENDERED
+- `ImagePipelineStatus` on Content: NOT_STARTED → GENERATING → GENERATED → RENDERING → RENDERED
+- ContentImage versioned per `(contentId, slideId, role)` with `isLatest`
+- Image costs tracked in `AIUsageLog` (`operation=IMAGE_GENERATION`, `imageCount`)

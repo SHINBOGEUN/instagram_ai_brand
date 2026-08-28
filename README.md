@@ -2,7 +2,7 @@
 
 AI 기반 Instagram 콘텐츠 자동화 플랫폼 (Admin + API).
 
-현재 상태: **Phase 4 — Content Generation 완료** (이미지/Instagram/Scheduler는 미구현)
+현재 상태: **Phase 5 — Image Generation & Rendering 완료**
 
 ## 기술 스택
 
@@ -48,7 +48,9 @@ cp .env.example .env
 | `OPENAI_API_KEY` | Phase 3부터 사용 |
 | `IMAGE_PROVIDER` | 기본 `gemini` |
 | `IMAGE_MODEL` | 예: `gemini-3.1-flash-image` |
-| `GOOGLE_AI_API_KEY` | Phase 5부터 사용 |
+| `GOOGLE_AI_API_KEY` | Phase 5 이미지 생성 |
+| `IMAGE_PROVIDER` | `gemini` (prod) / `mock` (tests) |
+| `IMAGE_PRICE_PER_UNIT` | 이미지 1장당 USD (AIUsageLog) |
 
 ## 로컬 개발 (권장)
 

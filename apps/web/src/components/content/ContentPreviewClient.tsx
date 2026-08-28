@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { fetchApi } from "@/lib/api";
 
 type Slide = {
@@ -17,10 +17,19 @@ type Slide = {
   visualDirection: Record<string, unknown> | null;
 };
 
+type ContentImage = {
+  id: string;
+  slideId: string | null;
+  role: string;
+  publicUrl: string | null;
+  pipelineStatus: string | null;
+};
+
 type ContentDetail = {
   id: string;
   type: string;
   status: string;
+  imagePipelineStatus: string;
   title: string | null;
   hook: string | null;
   caption: string | null;
@@ -34,6 +43,7 @@ type ContentDetail = {
   totalEstimatedCost: number | null;
   editedByHuman: boolean;
   slides: Slide[];
+  images: ContentImage[];
   newsId: string | null;
 };
 
@@ -50,6 +60,7 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [imageBusy, setImageBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -113,6 +124,51 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
     }
   }
 
+  async function generateImages() {
+    setImageBusy("generate");
+    try {
+      await fetchApi(`/contents/${contentId}/images/generate`, {
+        method: "POST",
+        body: "{}",
+      });
+      await load();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "이미지 생성 실패");
+    } finally {
+      setImageBusy(null);
+    }
+  }
+
+  async function renderImages() {
+    setImageBusy("render");
+    try {
+      await fetchApi(`/contents/${contentId}/images/render`, {
+        method: "POST",
+        body: "{}",
+      });
+      await load();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "렌더 실패");
+    } finally {
+      setImageBusy(null);
+    }
+  }
+
+  async function regenerateSlideImage(slideId: string) {
+    setImageBusy(`slide-${slideId}`);
+    try {
+      await fetchApi(
+        `/contents/${contentId}/slides/${slideId}/images/regenerate`,
+        { method: "POST", body: "{}" },
+      );
+      await load();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "슬라이드 이미지 재생성 실패");
+    } finally {
+      setImageBusy(null);
+    }
+  }
+
   if (!content) {
     return (
       <p className="text-sm text-[var(--muted)]">{error || "불러오는 중…"}</p>
@@ -120,6 +176,20 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
   }
 
   const slide = content.slides[index];
+  const slideImage =
+    content.images.find(
+      (img) =>
+        img.slideId === slide?.id &&
+        (img.role === "RENDERED" || img.role === "BACKGROUND"),
+    ) ?? null;
+  const previewUrl =
+    content.images.find(
+      (img) => img.slideId === slide?.id && img.role === "RENDERED",
+    )?.publicUrl ??
+    content.images.find(
+      (img) => img.slideId === slide?.id && img.role === "BACKGROUND",
+    )?.publicUrl ??
+    null;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
@@ -129,12 +199,21 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
             <div className="h-7 w-7 rounded-full bg-white/20" />
             <div>
               <p className="font-semibold">instagram_preview</p>
-              <p className="text-white/60">{content.type}</p>
+              <p className="text-white/60">
+                {content.type} · {content.imagePipelineStatus}
+              </p>
             </div>
           </div>
-          <div className="aspect-square bg-gradient-to-br from-slate-800 to-slate-950 p-5">
-            {slide ? (
-              <div className="flex h-full flex-col justify-between">
+          <div className="relative aspect-square bg-gradient-to-br from-slate-800 to-slate-950">
+            {previewUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={previewUrl}
+                alt={`Slide ${index + 1}`}
+                className="h-full w-full object-cover"
+              />
+            ) : slide ? (
+              <div className="flex h-full flex-col justify-between p-5">
                 <div>
                   <p className="text-[10px] uppercase tracking-widest text-emerald-300">
                     {slide.claimLevel}
@@ -156,7 +235,7 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
                 ) : null}
               </div>
             ) : (
-              <p className="text-sm text-white/60">슬라이드 없음</p>
+              <p className="p-5 text-sm text-white/60">슬라이드 없음</p>
             )}
           </div>
           <div className="flex items-center justify-between px-4 py-3 text-xs">
@@ -200,6 +279,22 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
           >
             문장만 재생성
           </button>
+          <button
+            type="button"
+            disabled={imageBusy !== null}
+            onClick={() => void generateImages()}
+            className="rounded-md border border-[var(--border)] bg-white px-3 py-2 text-sm disabled:opacity-50"
+          >
+            {imageBusy === "generate" ? "이미지 생성 중…" : "이미지 생성"}
+          </button>
+          <button
+            type="button"
+            disabled={imageBusy !== null}
+            onClick={() => void renderImages()}
+            className="rounded-md border border-[var(--border)] bg-white px-3 py-2 text-sm disabled:opacity-50"
+          >
+            {imageBusy === "render" ? "렌더 중…" : "텍스트 렌더"}
+          </button>
           {content.newsId ? (
             <Link
               href={`/news/${content.newsId}`}
@@ -214,6 +309,7 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
       <div className="space-y-4">
         <div className="grid gap-2 md:grid-cols-2">
           <Meta label="Status" value={content.status} />
+          <Meta label="Image Pipeline" value={content.imagePipelineStatus} />
           <Meta label="Type" value={content.type} />
           <Meta
             label="Model"
@@ -245,14 +341,29 @@ export function ContentPreviewClient({ contentId }: { contentId: string }) {
               key={item.id}
               className={`rounded-md border px-3 py-2 text-sm ${claimColor[item.claimLevel] ?? claimColor.NONE}`}
             >
-              <p className="text-xs font-semibold">
-                #{item.order} {item.role} · {item.claimLevel}
-              </p>
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-xs font-semibold">
+                  #{item.order} {item.role} · {item.claimLevel}
+                </p>
+                <button
+                  type="button"
+                  disabled={imageBusy !== null}
+                  onClick={() => void regenerateSlideImage(item.id)}
+                  className="text-xs text-[var(--accent)] disabled:opacity-50"
+                >
+                  {imageBusy === `slide-${item.id}` ? "재생성…" : "이미지 재생성"}
+                </button>
+              </div>
               <p className="mt-1 font-medium">{item.headline}</p>
               <p className="mt-1 whitespace-pre-wrap">{item.body}</p>
               {item.evidenceNote ? (
                 <p className="mt-1 text-xs text-[var(--muted)]">
                   evidence: {item.evidenceNote}
+                </p>
+              ) : null}
+              {slideImage?.slideId === item.id ? (
+                <p className="mt-1 text-xs text-[var(--muted)]">
+                  image: {slideImage.role} ({slideImage.pipelineStatus ?? "n/a"})
                 </p>
               ) : null}
             </div>

@@ -10,7 +10,8 @@ LLM_INPUT_PRICE_PER_1M=0.15
 LLM_OUTPUT_PRICE_PER_1M=0.60
 ```
 
-`AiUsageService.estimateCost()` reads these values.
+`AiUsageService.estimateCost()` reads these values for LLM.
+`AiUsageService.estimateImageCost()` uses `IMAGE_PRICE_PER_UNIT` per image.
 
 ## AIUsageLog
 

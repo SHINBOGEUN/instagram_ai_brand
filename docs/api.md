@@ -42,3 +42,13 @@ Base path: `/api/v1`
 | POST | `/contents/:id/regenerate-writing` | Writing only (reuse planJson) |
 | GET | `/brand-guide` | Default / list brand guides |
 | PUT | `/brand-guide/:id` | Update brand guide |
+
+## Phase 5 — Images
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/contents/:id/images/generate` | Generate BACKGROUND images for all slides |
+| POST | `/contents/:id/slides/:slideId/images/regenerate` | Regenerate one slide background |
+| POST | `/contents/:id/images/render` | Render text overlays (RENDERED role) |
+| GET | `/contents/:id/images` | List latest images for content |
+| GET | `/assets/:contentId/*` | Serve stored image files |
